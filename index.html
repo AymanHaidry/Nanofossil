@@ -89,6 +89,7 @@ footer{text-align:center;padding-top:8px}footer a{color:var(--gold);text-decorat
 .lit{position:relative;z-index:20;box-shadow:0 0 0 3px var(--gold),0 0 0 100vmax #000b!important;border-radius:18px}
 #tour{position:fixed;z-index:30;left:50%;translate:-50% 0;bottom:16px;width:min(420px,92vw);background:#2b2110;border:1px solid #dab716;border-radius:22px;padding:18px 20px;font-size:14px;line-height:1.5}
 #tour[hidden]{display:none}#tour div{display:flex;justify-content:flex-end;margin-top:8px}
+.notification{position:absolute;left:50%;right:auto;top:auto;bottom:10px;translate:-50% 0;width:max-content;max-width:90%;padding:10px 20px;background:#2b2110ee;border:1px solid #dab716;border-radius:16px;box-shadow:0 8px 28px #000a;font-style:normal;font:500 13.5px Manrope,sans-serif;color:#f8e7ac;text-shadow:none}
 </style>
 </head>
 <body>
@@ -168,7 +169,7 @@ for (const k in W0) {
 const WX100 = () => ({ sun: WX.sun * 100, cloud: WX.cloud * 100, rain: WX.rain * 100, wind: WX.wind * 100, snow: WX.snow * 100 });
 
 /* ============================== day / night sky ============================== */
-const DAY = 240, CYCLE = DAY;
+const DAY = 480, CYCLE = DAY;
 const PH = [[0,'Dawn',255,150,150,.18],[.08,'Morning',255,210,160,.07],[.22,'Day',190,220,255,0],[.4,'Afternoon',255,220,150,.07],
   [.52,'Evening',240,150,100,.16],[.62,'Dusk',150,80,130,.26],[.7,'Twilight',60,60,120,.36],[.8,'Night',10,14,45,.48],[1,'Dawn',255,150,150,.18]];
 function sky() {
@@ -274,7 +275,7 @@ function suitability(w) {
 }
 function inherit(p) {
   const gen = p ? (p.gen || 1) + 1 : 1;
-  if (gen > topGen) { topGen = gen; say(`Generation ${gen} has arrived, a little different from the last.`); }
+  if (gen > topGen) { topGen = gen; if (gen % 5 === 0) say(`Generation ${gen} has arrived, a little different from the last.`); }
   return {
     gen,
     hue: ((p ? p.hue : rand(20, 45)) + (p ? rand(-14, 14) : 0) + 360) % 360,
@@ -306,6 +307,7 @@ function addGrazer(x, y) { grazers.push({ x, y, stage: 'cell', dir: Math.random(
 function addHunter(x, y) { hunters.push({ x, y, stage: 'cell', dir: Math.random() < .5 ? -1 : 1, age: 0, energy: rand(65, 90), angle: rand(0, TAU), speed: rand(9, 13), phase: rand(0, TAU), cool: rand(0, 2), scale: .28, hue: rand(20, 45), sz: 1, t: 17, life: rand(220, 420) }); }
 
 function reset() {
+  heard = {};
   sea = 0;
   biome = 'temperate'; trend = { t: 17, m: .5, next: 'temperate', held: 0 }; hist = [];
   topGen = 1; seen = null; noteAt = 0; pikes = []; fires = []; flash = 0; soilFood = 0;
@@ -640,79 +642,78 @@ function leaf(g, x, y, len, wid, a, c) {
 function stroke(g, c, w, x, y, cx, cy, ex, ey) {
   g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(cx, cy, ex, ey); g.stroke();
 }
+const SPECIES = {
+  temperate: { tree: ['oak', 'birch', 'maple'], plant: ['bloom', 'fern', 'berry'] }, rainforest: { tree: ['palm', 'kapok', 'oak'], plant: ['broad', 'bloom', 'fern'] },
+  desert: { tree: ['saguaro', 'palm', 'saguaro'], plant: ['barrel', 'pear', 'barrel'] }, plains: { tree: ['acacia', 'baobab', 'acacia'], plant: ['bloom', 'berry', 'bloom'] },
+  taiga: { tree: ['pine', 'birch', 'pine'], plant: ['berry', 'fern', 'berry'] }
+};
+const TALL = { tree: 108, reed: 36, plant: 26, grass: 14 };
+function dot(g, x, y, rx, ry, c, a = 0) { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, a, 0, TAU); g.fill(); }
+function clump(g, R, x, y, rx, ry, h, l, n = 90, len = 7) {
+  dot(g, x, y + 2, rx * .85, ry * .8, `hsl(${h + 8},38%,${l - 11}%)`);
+  for (let i = 0; i < n; i++) {
+    const a = R(0, TAU), d = Math.sqrt(R(0, 1)), lx = x + Math.cos(a) * d * rx, ly = y + Math.sin(a) * d * ry, light = (y - ly) / ry * 11 + (lx - x) / rx * 5;
+    leaf(g, lx, ly, R(len * .6, len), R(len * .22, len * .38), a + R(-.6, .6), `hsl(${h + R(-9, 9)},${R(40, 58)}%,${l + light + R(-4, 4)}%)`);
+  }
+}
+const ART = {
+  oak(g, R, h) { stroke(g, '#5a3f2a', 11, 50, 118, 47, 85, 50, 62); for (const [x, y] of [[26, 52], [74, 50], [50, 36], [38, 70]]) stroke(g, '#5a3f2a', 4, 49, 76, (x + 50) / 2, y + 14, x, y); stroke(g, '#8a6a48', 2, 47, 116, 45, 90, 48, 68);
+    for (const [x, y, r] of [[25, 52, 20], [75, 50, 21], [36, 33, 20], [63, 30, 22], [50, 52, 25], [50, 18, 16]]) clump(g, R, x, y, r, r * .72, h, 32); },
+  maple(g, R) { ART.oak(g, R, 22); },
+  birch(g, R, h) { stroke(g, '#e6e2d6', 7, 50, 118, 46, 70, 52, 22); for (let y = 110; y > 30; y -= R(7, 13)) stroke(g, '#3c3a36', 1.6, 46, y, 49, y + 1, R(50, 54), y);
+    for (const [x, y, r] of [[34, 56, 15], [66, 46, 16], [42, 34, 16], [59, 22, 15], [51, 10, 10]]) { stroke(g, '#bdb8aa', 1.2, 50, y + 14, x, y + 8, x, y); clump(g, R, x, y, r, r * .8, h - 12, 40, 70, 5); } },
+  kapok(g, R, h) { for (const d of [-22, -9, 9, 22]) stroke(g, '#6e5a44', 6, 50, 92, 50 + d * .2, 112, 50 + d, 119); stroke(g, '#6e5a44', 12, 50, 110, 52, 70, 50, 38);
+    for (const [x, y, r] of [[22, 38, 22], [78, 36, 22], [50, 24, 28], [38, 44, 18], [66, 46, 17]]) clump(g, R, x, y, r, r * .55, h + 18, 27, 110, 8);
+    for (let i = 0; i < 6; i++) { const x = R(18, 82); stroke(g, '#4f7a35', .9, x, 45, x + R(-7, 7), 68, x, R(70, 100)); } },
+  palm(g, R, h) { stroke(g, '#8a6a42', 7, 45, 118, 62, 78, 52, 34); for (let y = 112; y > 42; y -= 7) stroke(g, '#5e4528', 1.4, 45 + (118 - y) * .12, y, 52 + (118 - y) * .08, y + 2, 56 + (118 - y) * .06, y - 1);
+    for (const a of [-3.3, -2.7, -2.1, -1.4, -.8, -.2, .3]) { const ex = 52 + Math.cos(a) * 42, ey = 34 + Math.sin(a) * 26 + 16, mx = 52 + Math.cos(a) * 24, my = 34 + Math.sin(a) * 30 - 6;
+      stroke(g, `hsl(${h},45%,24%)`, 1.6, 52, 34, mx, my, ex, ey); for (let t = .12; t < 1; t += .07) { const x = (1 - t) * (1 - t) * 52 + 2 * t * (1 - t) * mx + t * t * ex, y = (1 - t) * (1 - t) * 34 + 2 * t * (1 - t) * my + t * t * ey; for (const d of [.7, 2.4]) leaf(g, x, y, 12 * (1.1 - t), 1.8, d, `hsl(${h + R(-8, 8)},50%,${R(26, 44)}%)`); } }
+    for (const d of [-4, 3]) dot(g, 52 + d, 39, 4, 4.5, '#6b4420'); },
+  acacia(g, R, h) { stroke(g, '#6a4a2e', 8, 50, 118, 56, 86, 46, 62); for (const [x, y] of [[18, 40], [50, 34], [84, 42]]) stroke(g, '#6a4a2e', 3.5, 47, 66, (x + 47) / 2, 60, x, y);
+    for (const [x, y, r] of [[22, 38, 24], [80, 40, 22], [50, 30, 30]]) clump(g, R, x, y, r, r * .3, h + 8, 33, 90, 4.5); },
+  baobab(g, R, h) { g.fillStyle = '#9a755a'; g.beginPath(); g.moveTo(28, 119); g.bezierCurveTo(44, 108, 30, 66, 43, 46); g.lineTo(59, 46); g.bezierCurveTo(70, 66, 58, 108, 74, 119); g.fill();
+    for (const x of [40, 48, 57]) stroke(g, '#6e4f3a', 1.2, x, 114, x + R(-5, 5), 80, x + R(-2, 2), 52);
+    for (const [x, y] of [[20, 34], [38, 22], [60, 20], [82, 32]]) { stroke(g, '#8a6850', 4, 51, 50, (x + 51) / 2, 34, x, y); clump(g, R, x, y - 2, 11, 7, h, 34, 34, 5); } },
+  pine(g, R, h) { stroke(g, '#4a3222', 7, 50, 118, 50, 70, 50, 14);
+    for (let t = 0; t < 9; t++) { const y = 100 - t * 10.5, w = 34 - t * 3.3; for (let i = 0; i < 46; i++) { const d = R(-1, 1), x = 50 + d * w, ly = y + Math.abs(d) * 7 + R(-4, 3); leaf(g, x, ly, R(5, 9), 1.5, d < 0 ? R(2.2, 3) : R(.1, .9), `hsl(${h + R(-6, 8)},36%,${17 + t + d * 6 + R(0, 7)}%)`); }
+      if (biome === 'taiga') for (let i = 0; i < 9; i++) dot(g, 50 + R(-w, w) * .8, y + R(-3, 3), R(2, 4), 1.6, '#eef5f8'); } },
+  saguaro(g, R) { const arm = (w, c) => { g.strokeStyle = c; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(50, 118); g.lineTo(50, 24); g.moveTo(50, 82); g.lineTo(27, 80); g.lineTo(27, 48); g.moveTo(50, 66); g.lineTo(73, 64); g.lineTo(73, 36); g.stroke(); };
+    arm(15, '#2f5c3a'); arm(10, '#4d8252'); arm(2, '#86b072'); for (let i = 0; i < 50; i++) dot(g, [27, 50, 73][i % 3] + R(-6, 6), R(40, 110), .6, .6, '#f1ecd0'); for (const [x, y] of [[50, 17], [73, 29]]) dot(g, x, y, 4, 3, '#f2c2d0'); },
+  bloom(g, R, h, v) { for (const [x, y, r] of [[30, 96, 22], [70, 98, 22], [50, 82, 26]]) clump(g, R, x, y, r, r * .75, h, 34, 60, 10);
+    const c = ['#f58fb4', '#ffd23f', '#f4f0ff', '#b79cf0'][v]; for (let i = 0; i < 11; i++) { const x = R(18, 82), y = R(62, 100); for (let k = 0; k < 5; k++) leaf(g, x, y, 8, 3.4, k * TAU / 5, c); dot(g, x, y, 2.4, 2.4, '#e08a1e'); } },
+  berry(g, R, h, v) { for (const [x, y, r] of [[34, 98, 24], [66, 96, 24], [50, 80, 24]]) clump(g, R, x, y, r, r * .8, h + 14, 28, 75, 9); for (let i = 0; i < 20; i++) { const x = R(20, 80), y = R(68, 108); dot(g, x, y, 3, 3, v % 2 ? '#4656b8' : '#d22f3c'); dot(g, x - 1, y - 1, 1, 1, '#fff9'); } },
+  fern(g, R, h) { for (let i = 0; i < 9; i++) { const a = -2.9 + i * .34, ex = 50 + Math.cos(a) * 46, ey = 118 + Math.sin(a) * 52 + 12; stroke(g, `hsl(${h},42%,26%)`, 1.4, 50, 118, 50 + Math.cos(a) * 18, 118 + Math.sin(a) * 62, ex, ey);
+    for (let t = .2; t < 1; t += .1) { const x = (1 - t) * (1 - t) * 50 + 2 * t * (1 - t) * (50 + Math.cos(a) * 18) + t * t * ex, y = (1 - t) * (1 - t) * 118 + 2 * t * (1 - t) * (118 + Math.sin(a) * 62) + t * t * ey; for (const d of [-1.2, 1.2]) leaf(g, x, y, 11 * (1.1 - t), 2.6, a + d, `hsl(${h + R(-8, 8)},48%,${R(30, 46)}%)`); } } },
+  broad(g, R, h) { for (let i = 0; i < 10; i++) { const x = R(22, 78), y = R(60, 100), a = -1.57 + (x - 50) / 30; stroke(g, '#3d6b34', 2, 50, 118, 50, y + 10, x, y); leaf(g, x, y, R(24, 34), R(11, 15), a, `hsl(${h + R(-10, 10)},52%,${R(24, 40)}%)`); stroke(g, '#bfe0a055', 1, x, y, x, y, x + Math.cos(a) * 24, y + Math.sin(a) * 24); } },
+  barrel(g, R) { dot(g, 50, 96, 30, 24, '#4f7f45'); for (let i = -3; i <= 3; i++) { stroke(g, '#2f5a30', 1.6, 50, 72, 50 + i * 14, 96, 50, 120); for (let y = 78; y < 114; y += 8) dot(g, 50 + i * 9 * Math.sin((y - 70) / 52 * Math.PI), y, 1, 1, '#f4e6b0'); } dot(g, 50, 72, 9, 5, '#e8623c'); },
+  pear(g, R) { for (const [x, y, r, a] of [[50, 100, 20, 0], [30, 80, 15, -.6], [70, 76, 16, .5], [72, 50, 11, .2]]) { dot(g, x, y, r * .72, r, '#5b8a4a', a); for (let i = 0; i < 12; i++) dot(g, x + R(-r, r) * .5, y + R(-r, r) * .7, .8, .8, '#f1e7b8'); dot(g, x, y - r, 4, 4, '#d8456a'); } }
+};
 function plantSprite(p) {
-  const K = KIND[p.kind], sb = Math.round(clamp(p.size / K.cap, 0, 1) * 6), hb = Math.round(p.health * 2);
-  const v = Math.floor(p.phase / TAU * 4), key = `p${biome}${p.kind}${sb}h${hb}v${v}`;
+  const K = KIND[p.kind], sb = Math.round(clamp(p.size / K.cap, 0, 1) * 6), hb = Math.round(p.health * 2), v = Math.floor(p.phase / TAU * 4) % 4;
+  const key = `f${biome}${p.kind}${sb}h${hb}v${v}`;
   if (cache[key]) return cache[key];
-  const f = .3 + .7 * sb / 6, wilt = (2 - hb) * 22, r = seeded(101 + v * 977 + p.kind.length * 31);
-  const R = (a, b) => a + r() * (b - a);
-  const [bw, bh] = { tree: [120, 140], reed: [36, 62], plant: [34, 40], grass: [30, 24] }[p.kind];
-  const w = bw * f, h = bh * f;
-  const c = sprite(key, Math.ceil(w * 2), Math.ceil(h * 2), g => {
-    g.scale(2 * f, 2 * f);
-    const cx = bw / 2, green = (dh, l) => `hsl(${BIOME[biome].hue - wilt + dh},${42 - hb * 0 + R(-6, 8)}%,${l}%)`;
-    if (p.kind === 'tree' && biome === 'desert') {
-      for (const [x, y, top, wd] of [[0, bh, 40, 15], [-22, 100, 68, 9], [22, 90, 55, 9]]) {
-        if (x) stroke(g, '#4f7a4a', wd, cx, y, cx + x, y, cx + x, y - 8);
-        stroke(g, '#4f7a4a', wd, cx + x, x ? y - 6 : y, cx + x, y - 20, cx + x, top);
-        for (const d of [-.25, .1, .3]) stroke(g, d < 0 ? '#2f5236' : '#8fb37a', 1, cx + x + d * wd, x ? y - 8 : y, cx + x + d * wd, y - 20, cx + x + d * wd, top);
-      }
-    } else if (p.kind === 'tree' && biome === 'taiga') {
-      stroke(g, '#4a3424', 7, cx, bh, cx, 80, cx, 20);
-      for (let t = 0; t < 14; t++) for (let i = 0; i < 34; i++) {
-        const y = 14 + t * 8, span = 6 + t * 3, x = cx + R(-span, span), yy = y + Math.abs(x - cx) * .35 + R(-3, 3);
-        leaf(g, x, yy, R(6, 10), 1.8, x < cx ? R(2.3, 3) : R(.1, .8), i > 29 ? '#e8f1f5' : green(R(-6, 10), 17 + i * .5));
-      }
-    } else if (p.kind === 'tree') {
-      const branch = (x, y, a, len, wd, depth, tips) => {
-        const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len;
-        stroke(g, depth > 2 ? '#4a3727' : '#5e4833', wd, x, y, (x + ex) / 2 + R(-4, 4), (y + ey) / 2, ex, ey);
-        if (depth < 3) tips.push([ex, ey]);
-        if (depth > 0) for (const d of [-1, 1]) branch(ex, ey, a + d * R(.3, .75), len * R(.66, .82), wd * .62, depth - 1, tips);
-      };
-      const tips = [];
-      branch(cx, bh, -Math.PI / 2 + R(-.1, .1), 38, 9, 4, tips);
-      stroke(g, 'rgba(190,160,120,.35)', 1.2, cx + 2, bh - 2, cx + 3, bh - 20, cx + 1, bh - 36);
-      for (const pass of [0, 1, 2]) for (const [x, y] of tips) for (let i = 0; i < 6 + hb * 3; i++) {
-        const lx = x + R(-12, 12), ly = y + R(-10, 10) - pass * 2;
-        const a = R(.2, 2.9), lit = pass === 2 && lx > cx;
-        leaf(g, lx, ly, R(5, 8), R(2, 3.2), a, green(R(-14, 12) - (lit ? 18 : 0), 17 + pass * 11 + R(-3, 7) + (lit ? 9 : 0)));
-        if (pass) stroke(g, 'rgba(235,250,170,.25)', .4, lx, ly, lx + Math.cos(a) * 3, ly + Math.sin(a) * 3, lx + Math.cos(a) * 5, ly + Math.sin(a) * 5);
-      }
-    } else if (p.kind === 'reed') {
-      for (let i = 0; i < 9; i++) { const t = R(-14, 14); stroke(g, green(-22, R(28, 50)), R(.8, 2), cx + t * .25, bh, cx + t * .4, bh - 32, cx + t, R(8, 30)); }
-      for (let i = 0; i < 2; i++) {
-        const x = cx + R(-8, 8), y = R(6, 16);
-        stroke(g, '#8a8a4a', 1, cx, bh, cx, bh - 30, x, y);
-        g.fillStyle = '#6b432a'; g.beginPath(); g.ellipse(x, y + 7, 2.4, 7, 0, 0, TAU); g.fill();
-        stroke(g, '#c9b077', .8, x, y, x, y - 3, x, y - 5);
-      }
-    } else if (p.kind === 'plant') {
-      const petal = [`#e8e2f4`, '#d98fb0', '#f0c95a', '#9fa8e0'][v];
-      for (let i = 0; i < 9; i++) { const d = i % 2 ? 1 : -1; leaf(g, cx, bh - R(0, 8), R(9, 16), R(2.5, 4.5), -Math.PI / 2 + d * R(.4, 1.35), green(R(-8, 8), R(27, 45))); }
-      for (let i = 0; i < 3; i++) {
-        const x = cx + R(-11, 11), y = R(6, 17);
-        stroke(g, green(0, 36), 1, cx, bh, cx, y + 12, x, y);
-        if (sb > 2 && hb > 0) { for (let k = 0; k < 6; k++) leaf(g, x, y, 4.5, 1.8, k * TAU / 6, petal); g.fillStyle = '#c98a22'; g.beginPath(); g.arc(x, y, 1.4, 0, TAU); g.fill(); }
-      }
-    } else {
-      for (let i = 0; i < 22; i++) { const x = cx + R(-8, 8), t = R(-10, 10); stroke(g, green(R(-12, 14), R(25, 52)), R(.5, 1.3), x, bh, x + t * .2, bh - 12, x + t, R(3, 16)); }
-    }
+  const height = TALL[p.kind] * (.3 + .7 * sb / 6) * (.88 + v * .08), r = seeded(211 + v * 977 + p.kind.length * 31), R = (a, b) => a + r() * (b - a);
+  const hue = BIOME[biome].hue - (2 - hb) * 26, wide = height * { tree: 1, reed: .7, plant: 1.5, grass: 2 }[p.kind];
+  const c = sprite(key, Math.ceil(wide), Math.ceil(height), g => {
+    g.scale(wide / 100, height / 120);
+    if (p.kind === 'tree') ART[SPECIES[biome].tree[v % 3]](g, R, hue, v);
+    else if (p.kind === 'plant') { g.translate(0, -0); ART[SPECIES[biome].plant[v % 3]](g, R, hue, v); }
+    else if (p.kind === 'reed') { const papyrus = biome === 'rainforest' || v === 3;
+      for (let i = 0; i < 11; i++) { const t = R(-42, 42); stroke(g, `hsl(${hue - 14},42%,${R(28, 50)}%)`, R(3, 6), 50 + t * .2, 120, 50 + t * .3, 60, 50 + t, R(20, 70)); }
+      for (let i = 0; i < 3; i++) { const x = 26 + i * 24 + R(-6, 6), y = R(6, 30); stroke(g, '#8d9a4c', 2.5, 50, 120, 50, 70, x, y + 20);
+        if (papyrus) for (let k = 0; k < 18; k++) stroke(g, '#a8c25a', 1, x, y + 20, x + (k - 9) * 1.6, y, x + (k - 9) * 3.4, y + R(4, 16)); else { dot(g, x, y + 12, 5.5, 14, '#6e4026'); dot(g, x - 2, y + 9, 1.6, 9, '#a2673f'); stroke(g, '#cdb678', 1.6, x, y - 2, x, y - 6, x, y - 8); } } }
+    else { const dry = biome === 'desert' || biome === 'plains';
+      for (let i = 0; i < 34; i++) { const x = 50 + R(-22, 22), t = R(-28, 28); stroke(g, `hsl(${(dry ? 55 : hue) + R(-12, 14)},${dry ? 48 : 50}%,${R(30, 56)}%)`, R(1.4, 3), x, 120, x + t * .2, 60, x + t, R(10, 90)); }
+      if (v > 1) for (let i = 0; i < 6; i++) { const x = 50 + R(-30, 30), y = R(4, 30); stroke(g, '#b8a860', 1, 50, 120, x, 60, x, y); dot(g, x, y, 2, 7, '#e2cf8c', .2); } }
   });
-  c.dw = w; c.dh = h; return c;
+  c.dw = wide; c.dh = height; return c;
 }
 function drawPlant(p) {
   const img = plantSprite(p), w = img.dw, h = img.dh;
-  const bend = p.kind === 'tree' ? .35 : 1;
-  const shear = -bend * (WX.wind * (.16 + .09 * Math.sin(time * 1.4 + p.x * .02)) + .015 * Math.sin(time * .9 + p.phase)) * (p.sway || 1);
+  const shear = -(p.kind === 'tree' ? .25 : 1) * (WX.wind * (.14 + .07 * Math.sin(time * 1.4 + p.x * .02)) + .018 * Math.sin(time * .9 + p.phase)) * (p.sway || 1);
   ctx.save(); ctx.transform(1, 0, shear, 1, -shear * p.y, 0);
-  if (p.health < .35) ctx.globalAlpha *= .7;
-  blob(p.x, p.y + 1, w * .28, 3, 'rgba(0,0,0,.28)');
+  blob(p.x, p.y + 1, Math.min(22, w * .3), 2.5, 'rgba(0,0,0,.28)');
   ctx.drawImage(img, p.x - w / 2, p.y - h + 2, w, h);
-  if (p.kind === 'tree' && biome !== 'desert' && biome !== 'taiga') for (let i = 0; i < 22; i++) {
-    const a = i * 2.4 + p.phase, r = Math.sqrt(i / 22);
-    leaf(ctx, p.x + Math.cos(a) * r * w * .33, p.y - h * .68 + Math.sin(a) * r * h * .22, 5, 2, 1 + Math.sin(time * (2 + WX.wind * 5) + i) * (.25 + WX.wind * .6), `hsl(${BIOME[biome].hue - 14},48%,${34 + i % 4 * 6}%)`);
-  }
   ctx.restore();
 }
 
@@ -862,9 +863,21 @@ function drawOcean(y) {
   fill('M8 4C4 14-4 20-9 21C-6 14-5 9-3 5Z', '#48596a'); for (const g of [13, 16, 19]) line('#2c3a4688', 1, g, -3, g - 2, 1, g, 5); eye(33, -3, 1.7);
   ctx.restore();
   if (s.chew > 0) for (let i = 0; i < 9; i++) blob(s.x + Math.sin(i * 3) * 12, s.y - (1.4 - s.chew) * 25 - i * 2, 1.5, 1.5, '#e8fbffaa');
-  const ox = 380 + Math.sin(time * .1) * 70, oy = groundY(ox) - 24 + Math.sin(time) * 4;
-  for (let j = 0; j < 8; j++) { const e = (j - 3.5) * 7; line('#b4496a', 3.2, ox + e * .3, oy, ox + e, oy + 8 + Math.sin(time * 2 + j) * 7, ox + e * 1.5 + Math.cos(time * 2 + j) * 5, oy + 22); }
-  form(ctx, ox, oy - 9, 12, 15, 345, 55, 55); for (const e of [-5, 5]) eye(ox + e, oy - 3, 2.4);
+  const ox = 690 + Math.sin(time * .07) * 45, oy = groundY(ox) - 20 + Math.sin(time * .8) * 3;
+  for (let j = 0; j < 8; j++) {
+    const side = j < 4 ? -1 : 1, n = j % 4, back = j % 2 ? '#8e3524' : '#b3492f';
+    let px = ox + side * (2 + n * 2), py = oy - 2, a = 1.57 - side * (.25 + n * .34);
+    for (let k = 0; k < 13; k++) {
+      a += -side * (.03 + k * .022) * (n % 2 ? 1 : .5) + Math.sin(time * 1.5 + j + k * .5) * .13;
+      const nx = px + Math.cos(a) * 3.6, ny = Math.min(py + Math.sin(a) * 3.6, groundY(px) + 3);
+      line(back, 7 - k * .48, px, py, px, py, nx, ny); if (k % 2 && k < 10) blob(nx, ny + 2 - k * .12, 1.1, .9, '#f0c0a0'); px = nx; py = ny;
+    }
+  }
+  ctx.save(); ctx.translate(ox, oy); ctx.rotate(Math.sin(time * .5) * .08);
+  paint('M-10 1C-13-6-9-9-11-15C-17-34 4-42 11-29C16-20 10-12 10-7C12-2 9 3 4 3C0 1-4 4-10 1Z', '#b3492f', '#d9795a', -36, 3);
+  for (let i = 0; i < 22; i++) blob(Math.sin(i * 5) * 8, -22 + Math.cos(i * 3) * 10, 1.2, 1, i % 2 ? '#7a2a1c99' : '#f2b08a66');
+  for (const e of [-6, 6]) { blob(e, -7, 3.8, 3.6, '#c8583a'); blob(e, -7, 2.6, 2.3, '#f3c84a'); blob(e, -7, 2.1, .7, '#140c08'); }
+  ctx.restore();
   ctx.restore();
 }
 function drawWhale() {
@@ -891,6 +904,13 @@ function drawPond() {
   ctx.save(); ctx.translate(0, 2 * y); ctx.scale(1, -1); ctx.globalAlpha = .22;
   for (const q of plants) if (q.y < y + 4 && q.y > y - 45) drawPlant(q);
   ctx.restore();
+  for (let i = 0; i < 46; i++) {
+    const x = 240 + i * 15.5 + Math.sin(i * 7) * 7, b = groundY(x) + 4; if (b < y + 14) continue;
+    const kelp = sea > .4 && i % 7 === 3, h = Math.min(b - y - 8, kelp ? 130 : 14 + i * 13 % 24), sw = Math.sin(time * .8 + i) * (kelp ? 14 : 5);
+    line(kelp ? '#4d6b22dd' : `hsla(${105 + i % 5 * 12},45%,${26 + i % 3 * 7}%,.9)`, kelp ? 3 : 1.8, x, b, x - sw, b - h * .55, x + sw, b - h);
+    if (kelp) for (let t = .2; t < 1; t += .13) leaf(ctx, x + sw * t * t - sw * t * (1 - t), b - h * t, 17, 4, (t * 100 % 2 < 1 ? -.6 : 3.7) + Math.sin(time + t * 9) * .2, '#7a8f2ccc');
+    if (i % 4 === 0) form(ctx, x + 6, b - 3, 6, 3.5, 35, 14, 46);
+  }
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 6; i++) {
     const x = 280 + i * 120 + Math.sin(time * .25 + i * 2) * 30;
@@ -978,7 +998,28 @@ function drawGround() {
   ctx.strokeStyle = t; ctx.lineWidth = 9; ctx.beginPath();
   for (let x = 170; x <= 950; x += 6) ctx.lineTo(x, groundY(x) + 3); ctx.stroke();
 }
+function bird(x, y, d, flap, body, belly, k = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(d * k, k);
+  fill('M-6 0L-15-3L-13 2L-15 5L-5 3Z', body);
+  paint('M-7 1C-6-5 1-7 4-6C7-9 12-8 12-4L11-2C10 4 4 7-1 6C-4 5-7 3-7 1Z', body, belly, -8, 6);
+  fill('M11-5L17-3.5L11-2Z', '#e8a020'); eye(8.5, -4.5, 1);
+  ctx.save(); ctx.translate(1, -2); ctx.rotate(flap); fill('M2 0C-3-7-10-9-15-6L-9-4L-13-2L-7-1L-9 2C-3 3 0 2 2 0Z', body); line('#0004', .6, 0, 0, -6, -4, -12, -5); ctx.restore();
+  ctx.restore();
+}
+function drawSmallLife() {
+  const day = sky().dark < .25, hue = [['#c4483a', '#f0b9a0'], ['#3f72b8', '#f2e2c0'], ['#7a5a3a', '#f0d070']];
+  if (day && gale < .3 && E.temp > -4) for (let i = 0; i < 3; i++) { const t = time * (.13 + i * .025) + i * 2.4; bird(540 + Math.sin(t) * 260, 345 + i * 24 + Math.sin(t * 2.7) * 20, Math.cos(t) > 0 ? 1 : -1, Math.sin(time * 11 + i) * .8, ...hue[i], .9); }
+  const trees = plants.filter(p => p.kind === 'tree' && p.size > 30);
+  for (let i = 0; i < Math.min(2, trees.length); i++) { const p = trees[i * 2 % trees.length], h = plantSprite(p).dh; bird(p.x + 6, p.y - h * .82 + Math.max(0, Math.sin(time * 2 + i * 3)) * -2, Math.sin(time * .3 + i * 2) > 0 ? 1 : -1, .9, ...hue[(i + 1) % 3], .65); }
+  if (!day || gale > .3 || E.temp < 5) return;
+  const flowers = plants.filter(p => p.kind === 'plant');
+  for (let i = 0; i < Math.min(4, flowers.length); i++) { const p = flowers[i * 7 % flowers.length], x = p.x + Math.sin(time * 2.2 + i) * 10, y = p.y - 26 + Math.cos(time * 3.1 + i) * 6;
+    for (const d of [-1.9, -1.2]) blob(x + Math.cos(d) * 3, y - 3, 3.2, 1.5, '#e8f6ffaa', d + Math.sin(time * 50) * .25);
+    blob(x, y, 4, 2.8, '#f2b51d'); for (const e of [-1.5, 1]) line('#2a1a08', 1, x + e, y - 2.5, x + e, y, x + e, y + 2.5); blob(x + 3.6, y - .5, 1.6, 1.6, '#2a1a08'); }
+  for (let i = 0; i < 3; i++) { const x = 300 + i * 120 + Math.sin(time * .1 + i) * 20, y = groundY(x) - 3; blob(x, y, 3.6, 2.8, '#d5261c'); blob(x + 3.4, y + .5, 1.6, 1.6, '#15100e'); line('#15100e', .6, x, y - 3, x, y, x, y + 2.5); for (const e of [-1.6, 1.4]) blob(x + e, y - .6, .7, .7, '#15100e'); }
+}
 function drawWildlife() {
+  drawSmallLife();
   if (biome === 'rainforest') for (let i = 0; i < 3; i++) {
     const t = time * (.16 + i * .03) + i * 2.1, x = 560 + Math.sin(t) * 270, y = 350 + i * 28 + Math.sin(t * 3) * 18, d = Math.cos(t) > 0 ? 1 : -1, f = Math.sin(time * 9 + i), c = ['#d8322c', '#1f86d0', '#2faa55'][i];
     leaf(ctx, x - 7 * d, y, 24, 2.5, d > 0 ? 2.95 : .2, c); blob(x, y, 9, 5, c); blob(x + 9 * d, y - 3, 4.5, 4.5, c); blob(x + 10 * d, y - 3, 2, 2, '#fff'); blob(x + 13 * d, y - 2, 2.4, 2, '#33302c');
@@ -1068,9 +1109,18 @@ function drawGlass() {
   ctx.restore();
 }
 function drawProps() {
-  for (const [x, rx, ry] of [[318, 25, 15], [345, 13, 9], [568, 18, 11], [884, 15, 10]]) {
+  for (const [n, x, w, h] of [[1, 318, 58, 30], [2, 348, 28, 17], [3, 568, 40, 22], [4, 884, 34, 19]]) {
     const y = groundY(x);
-    form(ctx, x, y - ry * .4, rx, ry, 210, 9, 38); blob(x - rx * .2, y - ry * 1.15, rx * .55, ry * .3, '#5f8a3e', -.15);
+    ctx.drawImage(sprite('rock' + n, w, h, g => {
+      g.scale(w / 100, h / 60); const shape = [[2, 60], [6, 36], [20, 17], [38, 5], [61, 3], [79, 15], [95, 36], [98, 60]];
+      const poly = (pts, c) => { g.fillStyle = c; g.beginPath(); pts.forEach(q => g.lineTo(...q)); g.fill(); };
+      poly(shape, '#6c6a68'); poly([[6, 36], [20, 17], [38, 5], [45, 28], [27, 45]], '#98948c'); poly([[38, 5], [61, 3], [79, 15], [45, 28]], '#b4afa4'); poly([[79, 15], [95, 36], [98, 60], [64, 60], [45, 28]], '#55534f');
+      g.save(); g.beginPath(); shape.forEach(q => g.lineTo(...q)); g.clip();
+      for (let i = 0; i < 160; i++) dot(g, rand(0, 100), rand(0, 60), rand(.4, 1.6), rand(.4, 1.3), i % 2 ? '#0003' : '#fff4');
+      stroke(g, '#2e2c2a99', 1.2, 45, 28, 52, 40, 48, 58); stroke(g, '#2e2c2a77', 1, 45, 28, 33, 30, 27, 45);
+      for (let i = 0; i < 70; i++) { const mx = rand(10, 72); dot(g, mx, 7 + Math.abs(mx - 45) * .42 + rand(-3, 6), rand(1.5, 4), rand(1, 2.4), `hsl(${rand(75, 100)},45%,${rand(24, 46)}%)`); }
+      g.restore();
+    }), x - w / 2, y - h + 4, w, h);
   }
   const lx = 455, ly = groundY(lx) - 6;
   ctx.save(); ctx.translate(lx, ly); ctx.rotate(.08);
@@ -1165,7 +1215,10 @@ function draw() {
 
 /* ============================== narration ============================== */
 let seen = null, noteAt = 0;
+let heard = {};
 function say(s) {
+  if (time - (heard[s] ?? -999) < 90) return;
+  heard[s] = time;
   $('message').textContent = s;
   const notice = $('notification');
   notice.classList.remove('show'); void notice.offsetWidth; notice.classList.add('show');
@@ -1174,37 +1227,27 @@ function say(s) {
   window.__nfNoticeTimer = setTimeout(() => notice.classList.remove('show'), 6500);
 }
 function narrate() {
-  const k = WX100(), n = { plants: plants.length, grazers: grazers.length, foxes: hunters.length, fish: fish.length }, pack = E.pack || 0;
-  if (!seen) { seen = { k, n }; return; }
-  const moved = Object.keys(k).find(q => Math.abs(k[q] - seen.k[q]) > 8);
-  if (moved) {
-    const up = k[moved] > seen.k[moved];
-    say({
-      sun: up ? 'More sun: the air warms and the pond evaporates faster.' : 'Less sun: the air cools and plants grow more slowly.',
-      cloud: up ? 'Clouds gather, dimming the light and feeding the rain.' : 'The sky clears. More light, less rain.',
-      rain: up ? 'Rain is building. The pond will rise if clouds hold.' : 'Rain eases. The pond will start to shrink.',
-      wind: up ? 'The wind picks up, drying the soil.' : 'The air settles.',
-      snow: up ? 'Snow begins to fall and the cold deepens.' : 'Snowfall eases. A thaw may follow.'
-    }[moved]);
-    seen.k = k; noteAt = time + 9; return;
-  }
+  const now = { bunny: grazers.filter(a => (a.hue ?? 30) < 32).length, deer: grazers.filter(a => (a.hue ?? 30) >= 32).length, predator: hunters.length, fish: fish.length, tree: count('tree'),
+    night: sky().dark > .3, frozen: E.temp < 1, dry: E.moist < .25, storm: gale > .45, high: E.water > .7, burning: fires.length > 0, sick: [...grazers, ...hunters, ...fish].filter(a => a.sick).length };
+  if (!seen || time < seen.time) { seen = { ...now, time }; return; }
   if (time < noteAt) return;
-  noteAt = time + 9;
-  const was = seen.n; seen.n = n;
-  const lost = Object.keys(n).find(q => was[q] && !n[q]), back = Object.keys(n).find(q => !was[q] && n[q]), low = Object.keys(n).find(q => n[q] < was[q] * .7);
-  say(fires.length ? `Fire: ${fires.length} patch${fires.length > 1 ? 'es' : ''} burning.` :
-    lost ? `The last of the ${lost} are gone. Seeds and eggs lie dormant.` :
-    back ? `The ${back} have returned.` :
-    pop().flat().some(a => a.sick) ? `${pop().flat().filter(a => a.sick).length} animals are sick.` :
-    E.water < .1 ? 'The pond is almost dry. Fish cannot last.' :
-    pack > .3 ? 'Snow lies deep and grazers struggle.' :
-    E.temp < 1 ? 'It is freezing. Growth has stopped.' :
-    E.moist < .25 ? 'The soil is parched. Rain is needed.' :
-    low ? `The ${low} are declining: ${was[low]} to ${n[low]}.` :
-    n.grazers > 9 && n.plants < 60 ? 'Grazers are eating faster than plants regrow.' :
-    n.foxes && !n.grazers ? 'The foxes have nothing to hunt.' :
-    E.water > .7 ? 'The pond is high and spreading up the bank.' :
-    `${sky().name}. ${Math.round(E.temp)}°C and the garden is holding steady.`);
+  const was = seen, t = `${Math.round(E.temp)}°C`, names = { bunny: ['bunny', 'bunnies'], deer: ['deer', 'deer'], predator: biome === 'taiga' ? ['wolf', 'wolves'] : ['fox', 'foxes'], fish: ['fish', 'fish'], tree: ['tree', 'trees'] };
+  const turned = k => now[k] !== was[k];
+  let msg = turned('burning') ? (now.burning ? `Lightning-dry ground has caught fire in ${fires.length} place${fires.length > 1 ? 's' : ''}.` : 'The last flames are out.')
+    : turned('storm') ? (now.storm ? `A storm breaks: rain ${Math.round(WX.rain * 100)}, wind ${Math.round(WX.wind * 100)}.` : 'The storm has passed.')
+    : turned('frozen') ? (now.frozen ? `Frost at ${t}. Plants stop growing.` : `Thaw at ${t}. Growth resumes.`)
+    : turned('dry') ? (now.dry ? `The soil is down to ${Math.round(E.moist * 100)}% moisture.` : 'The soil is damp again.')
+    : turned('high') ? (now.high ? 'The water is climbing over the low ground.' : 'The water is drawing back from the bank.')
+    : now.sick > was.sick ? `Illness is spreading: ${now.sick} animal${now.sick > 1 ? 's are' : ' is'} sick.` : null;
+  for (const k in names) {
+    if (msg) break;
+    const d = now[k] - was[k], [one, many] = names[k], word = n => n === 1 ? one : many;
+    if (was[k] && !now[k]) msg = `No ${many} are left.`;
+    else if (!was[k] && now[k]) msg = `${now[k]} ${word(now[k])} appeared.`;
+    else if (Math.abs(d) >= Math.max(2, was[k] * .25)) msg = d > 0 ? `${d} new ${word(d)}, ${now[k]} in all.` : `${-d} ${word(-d)} lost, ${now[k]} remain.`;
+  }
+  if (!msg && turned('night')) msg = now.night ? `Night falls on day ${Math.floor(time / DAY + .37) + 1} at ${t}.` : `Sunrise. It is ${t} inside the glass.`;
+  if (msg) { say(msg); seen = { ...now, time }; noteAt = time + 14; }
 }
 
 /* ============================== UI ============================== */
